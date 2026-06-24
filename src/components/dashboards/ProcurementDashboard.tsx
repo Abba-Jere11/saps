@@ -4,14 +4,12 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Search, Filter, FileText, Download, X, Eye, 
   Loader2, BrainCircuit, ArrowRight, RefreshCcw, TrendingUp, Globe, ShieldAlert, ExternalLink, Calendar, Clock, ShoppingBag
 } from 'lucide-react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore'; 
-import { db } from '@/lib/firebase';
+import { listenProcurementMemos, listenProcurementHistory, updateMemoAction, updateMemoAnalysis, Memo } from '@/lib/memos';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { RequestCard } from '@/components/shared/RequestCard';
-import { listenProcurementMemos, updateMemoAction, updateMemoAnalysis, Memo } from '@/lib/memos';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { toast } from 'sonner';
 
@@ -87,11 +85,7 @@ export function ProcurementDashboard() {
   }, []);
 
   useEffect(() => {
-    // History Listener (Approvals & Completed)
-    const q = query(collection(db, 'memos'), where('procurementApprovedAt', '!=', null));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const items: Memo[] = snapshot.docs.map(d => ({ id: d.id, ...(d.data() as Memo) }));
-      items.sort((a: any, b: any) => new Date(b.procurementApprovedAt).getTime() - new Date(a.procurementApprovedAt).getTime());
+    const unsub = listenProcurementHistory((items) => {
       setHistory(items);
     });
     return () => unsub();

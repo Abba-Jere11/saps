@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 
 export default function Signup() {
-  const { signup, logout } = useAuth();
+  const { signup, logout, isDemoMode } = useAuth();
   const navigate = useNavigate();
   
   const [submitting, setSubmitting] = useState(false);
@@ -63,8 +63,10 @@ export default function Signup() {
       });
       
       if (res.success) {
-        await logout(); // Ensure clean state
+        await logout();
         navigate('/login');
+      } else {
+        setError(res.error || 'Failed to create account.');
       }
     } catch (err) {
       console.error(err);
@@ -105,6 +107,16 @@ export default function Signup() {
           <h1 className="font-display text-2xl font-bold text-slate-900">Create Account</h1>
           <p className="text-slate-500 text-sm mt-2">Join the SAPS platform</p>
         </div>
+
+        {isDemoMode && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-100 rounded-lg text-sm text-amber-800 text-center">
+            Presentation mode is active.{' '}
+            <Link to="/login" className="font-medium underline">
+              Use demo login
+            </Link>{' '}
+            instead of creating an account.
+          </div>
+        )}
 
         {error && (
           <div className="mb-6 p-3 bg-red-50 border border-red-100 rounded-lg flex items-center gap-2 text-sm text-red-600">

@@ -40,7 +40,7 @@ interface AppContextType {
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
   requests: ProcurementRequest[];
-  addRequest: (request: Omit<ProcurementRequest, 'id' | 'createdAt'>) => void;
+  addRequest: (request: Omit<ProcurementRequest, 'id' | 'createdAt'>) => Promise<string>;
   updateRequest: (id: string, updates: Partial<ProcurementRequest>) => void;
   getRequestsByStatus: (status: RequestStatus) => ProcurementRequest[];
   getMyRequests: () => ProcurementRequest[];
@@ -124,8 +124,16 @@ export function AppProvider({ children, initialRole = 'requester' }: AppProvider
   }, [profile?.role]);
 
   const addRequest = async (request: Omit<ProcurementRequest, 'id' | 'createdAt'>) => {
-    const id = await createRequest(request);
-    setRequests(prev => [{ ...request, id, createdAt: new Date() } as ProcurementRequest, ...prev]);
+    try {
+      const id = await createRequest(request);
+      setRequests(prev => [{ ...request, id, createdAt: new Date() } as ProcurementRequest, ...prev]);
+      return id;
+    } catch (error) {
+      console.error('Failed to create request:', error);
+      const fallbackId = `local-${Date.now()}`;
+      setRequests(prev => [{ ...request, id: fallbackId, createdAt: new Date() } as ProcurementRequest, ...prev]);
+      return fallbackId;
+    }
   };
 
   const updateRequest = (id: string, updates: Partial<ProcurementRequest>) => {

@@ -40,6 +40,7 @@ export function NewRequestModal({ isOpen, onClose }: NewRequestModalProps) {
 
   const [activeTab, setActiveTab] = useState<'ai' | 'upload'>('ai');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
   const [generatedHtml, setGeneratedHtml] = useState<string | null>(null); 
 
@@ -191,44 +192,52 @@ export function NewRequestModal({ isOpen, onClose }: NewRequestModalProps) {
 
   // --- 3. FINAL SUBMIT ---
   const handleSubmit = async () => {
+    if (isSubmitting) return;
+
     try {
       if (!formData.title || totalCost <= 0) {
         toast.error("Please complete the form first.");
         return;
       }
 
-      addRequest({
+      setIsSubmitting(true);
+
+      const requestBody = {
         title: formData.title,
         description: formData.description,
         quantity: formData.items.length,
         price: totalCost,
-        status: 'PENDING_PROCUREMENT',
+        status: 'PENDING_PROCUREMENT' as const,
         requester: profile?.name || 'User',
         department: formData.department,
-        memo: generatedHtml || null,
+        memo: generatedHtml || formData.description || null,
         memoFile: uploadedFile || null,
-      });
+      };
+
+      await addRequest(requestBody);
 
       if (profile?.uid) {
         await createMemo({
           title: formData.title,
-          body: generatedHtml || formData.description,
+          body: generatedHtml || formData.description || `Request for ${formData.title}`,
           amount: totalCost,
           currency: formData.currency,
-          attachments: uploadedFile ? [{ name: uploadedFile }] : [], 
+          attachments: uploadedFile ? [{ name: uploadedFile }] : [],
           requesterId: profile.uid,
           requesterName: profile.name,
           department: formData.department,
-          vendor: formData.vendor || null, 
+          vendor: formData.vendor || undefined,
         });
       }
 
-      toast.success('Request submitted successfully', { duration: 3500 });
+      toast.success('Request submitted successfully. It is now visible to Procurement.', { duration: 3500 });
       onClose();
 
     } catch (error) {
-      console.error("Submit failed", error);
+      console.error('Submit failed', error);
       toast.error('Failed to submit request', { duration: 4000 });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

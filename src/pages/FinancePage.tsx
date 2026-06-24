@@ -2,6 +2,7 @@ import { useState, useEffect, createContext, useContext } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Wallet, Clock, Bell, Settings } from 'lucide-react'; // <--- 1. IMPORT ICONS HERE
 import { useAuth } from '@/context/AuthContext';
+import { AppProvider } from '@/context/AppContext';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { FinanceDashboard } from '@/components/dashboards/FinanceDashboard';
 import { NotificationsView } from '@/components/views/NotificationsView';
@@ -63,4 +64,10 @@ function FinanceContent() {
   );
 }
 
-export default FinanceContent;
+export default function FinancePage() {
+  return (
+    <AppProvider>
+      <FinanceContent />
+    </AppProvider>
+  );
+}

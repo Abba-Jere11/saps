@@ -11,6 +11,8 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { serverTimestamp } from 'firebase/firestore';
+import { DEMO_MODE } from './config';
+import * as mockMemos from './mock/memos';
 
 export type Memo = {
   id?: string;
@@ -75,13 +77,14 @@ export type Memo = {
 
 // 1. CREATE MEMO
 export async function createMemo(data: Omit<Memo, 'status' | 'route' | 'createdAt'>) {
+  if (DEMO_MODE) return mockMemos.createMemo(data);
   const docData: Memo = {
     ...data,
     status: 'pending',
     route: 'procurement', // Starts at Procurement
     createdAt: serverTimestamp(),
   };
-  const ref = await addDoc(collection(db, 'memos'), docData as any);
+  const ref = await addDoc(collection(db!, 'memos'), docData as any);
   return ref.id;
 }
 
@@ -89,14 +92,24 @@ export async function createMemo(data: Omit<Memo, 'status' | 'route' | 'createdA
 
 // A. Procurement Inbox
 export function listenProcurementMemos(cb: (list: Memo[]) => void) {
-  // Listen for active procurement AND any completed items (for history/purchases)
+  if (DEMO_MODE) return mockMemos.listenProcurementMemos(cb);
   const q = query(
-    collection(db, 'memos'),
+    collection(db!, 'memos'),
     where('route', 'in', ['procurement', 'completed']),
     orderBy('createdAt', 'desc')
   );
   return onSnapshot(q, snap => {
     const items: Memo[] = snap.docs.map(d => ({ id: d.id, ...(d.data() as Memo) }));
+    cb(items);
+  });
+}
+
+export function listenProcurementHistory(cb: (list: Memo[]) => void) {
+  if (DEMO_MODE) return mockMemos.listenProcurementHistory(cb);
+  const q = query(collection(db!, 'memos'), where('procurementApprovedAt', '!=', null));
+  return onSnapshot(q, (snapshot) => {
+    const items: Memo[] = snapshot.docs.map(d => ({ id: d.id, ...(d.data() as Memo) }));
+    items.sort((a, b) => new Date(b.procurementApprovedAt!).getTime() - new Date(a.procurementApprovedAt!).getTime());
     cb(items);
   });
 }
@@ -123,7 +136,8 @@ export type SharedMemo = {
 };
 
 export async function shareMemoToExecutive(memo: Memo, executiveUid: string, position?: string) {
-  const col = collection(db, 'sharedMemos');
+  if (DEMO_MODE) return mockMemos.shareMemoToExecutive(memo, executiveUid, position);
+  const col = collection(db!, 'sharedMemos');
   await addDoc(col, {
     memoId: memo.id!,
     toUid: executiveUid,
@@ -141,7 +155,8 @@ export async function shareMemoToExecutive(memo: Memo, executiveUid: string, pos
 }
 
 export function listenExecutiveSharedMemos(uid: string, cb: (list: SharedMemo[]) => void) {
-  const colRef = collection(db, 'sharedMemos');
+  if (DEMO_MODE) return mockMemos.listenExecutiveSharedMemos(uid, cb);
+  const colRef = collection(db!, 'sharedMemos');
   const qExec = query(colRef, where('toUid', '==', uid));
   return onSnapshot(qExec, (snap) => {
     const list: SharedMemo[] = snap.docs.map(d => ({ id: d.id, ...(d.data() as SharedMemo) }));
@@ -151,7 +166,8 @@ export function listenExecutiveSharedMemos(uid: string, cb: (list: SharedMemo[])
 
 // UPDATED: Approve & Forward (Tags it as coming from Executive)
 export async function executiveApproveAndForward(sharedMemoId: string, executivePosition: string) {
-  const smRef = doc(db, 'sharedMemos', sharedMemoId);
+  if (DEMO_MODE) return mockMemos.executiveApproveAndForward(sharedMemoId, executivePosition);
+  const smRef = doc(db!, 'sharedMemos', sharedMemoId);
   
   // 1. Mark Shared Memo as Forwarded locally (for Exec History)
   await updateDoc(smRef, { 
@@ -178,7 +194,8 @@ export async function executiveApproveAndForward(sharedMemoId: string, executive
 
 // NEW: Reject Memo (Sends back to history)
 export async function executiveRejectMemo(sharedMemoId: string, reason: string) {
-  const smRef = doc(db, 'sharedMemos', sharedMemoId);
+  if (DEMO_MODE) return mockMemos.executiveRejectMemo(sharedMemoId, reason);
+  const smRef = doc(db!, 'sharedMemos', sharedMemoId);
   
   // 1. Mark Shared Memo as Rejected locally
   await updateDoc(smRef, { 
@@ -205,8 +222,9 @@ export async function executiveRejectMemo(sharedMemoId: string, reason: string) 
 
 // C. Audit Inbox
 export const listenAuditMemos = (callback: (memos: Memo[]) => void) => {
+  if (DEMO_MODE) return mockMemos.listenAuditMemos(callback);
   const q = query(
-    collection(db, 'memos'),
+    collection(db!, 'memos'),
     where('route', '==', 'audit'), 
     where('status', '==', 'pending') 
   );
@@ -222,8 +240,9 @@ export const listenAuditMemos = (callback: (memos: Memo[]) => void) => {
 
 // D. Finance Inbox
 export function listenFinanceMemos(cb: (list: Memo[]) => void) {
+  if (DEMO_MODE) return mockMemos.listenFinanceMemos(cb);
   const q = query(
-    collection(db, 'memos'),
+    collection(db!, 'memos'),
     where('route', 'in', ['finance', 'completed']), 
     orderBy('createdAt', 'desc')
   );
@@ -243,14 +262,16 @@ export function listenFinanceMemos(cb: (list: Memo[]) => void) {
 
 // Update AI Analysis
 export async function updateMemoAnalysis(id: string, analysis: Memo['aiAnalysis']) {
-  const ref = doc(db, 'memos', id);
+  if (DEMO_MODE) return mockMemos.updateMemoAnalysis(id, analysis);
+  const ref = doc(db!, 'memos', id);
   await updateDoc(ref, { aiAnalysis: analysis });
 }
 
 // Update Audit Analysis
 export const updateMemoAudit = async (id: string, analysisData: any) => {
+  if (DEMO_MODE) return mockMemos.updateMemoAudit(id, analysisData);
   try {
-    const docRef = doc(db, 'memos', id);
+    const docRef = doc(db!, 'memos', id);
     await updateDoc(docRef, {
       auditAnalysis: analysisData, 
       updatedAt: new Date().toISOString()
@@ -268,7 +289,8 @@ export async function updateMemoAction(
   currentRoute: 'procurement' | 'audit' | 'finance',
   data?: { reason?: string; receiptUrl?: string; paidAmount?: number } 
 ) {
-  const memoRef = doc(db, 'memos', id);
+  if (DEMO_MODE) return mockMemos.updateMemoAction(id, action, currentRoute, data);
+  const memoRef = doc(db!, 'memos', id);
   let updates: any = {}; 
 
   if (action === 'reject') {
@@ -309,7 +331,8 @@ export async function updateMemoAction(
 
 // --- NEW FUNCTION: Requester Confirms Purchase ---
 export async function confirmItemPurchase(id: string, receiptUrl: string) {
-  const memoRef = doc(db, 'memos', id);
+  if (DEMO_MODE) return mockMemos.confirmItemPurchase(id, receiptUrl);
+  const memoRef = doc(db!, 'memos', id);
   await updateDoc(memoRef, {
     purchaseConfirmedAt: new Date().toISOString(),
     purchaseReceiptUrl: receiptUrl
@@ -318,8 +341,9 @@ export async function confirmItemPurchase(id: string, receiptUrl: string) {
 
 // Add this if you don't have it, or update it
 export function listenUserMemos(userId: string, cb: (list: Memo[]) => void) {
+  if (DEMO_MODE) return mockMemos.listenUserMemos(userId, cb);
   const q = query(
-    collection(db, 'memos'),
+    collection(db!, 'memos'),
     where('requesterId', '==', userId),
     orderBy('createdAt', 'desc')
   );

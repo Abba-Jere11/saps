@@ -1,44 +1,35 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { DEMO_MODE } from '@/lib/config';
+import * as mockUsers from '@/lib/mock/users';
+import type { AppRole, AppUserProfile } from './types';
 
-export type AppRole = 'requester' | 'procurement' | 'audit' | 'finance' | 'executive';
-
-export type AppUserProfile = {
-  uid: string;
-  name: string;
-  staffId: string;
-  email: string;
-  role: AppRole;
-  department: string;
-  createdAt: number;
-  phone?: string;
-  executiveId?: string; // strictly 'Kamar1805' when role is executive
-  position?: 'Executive Director' | 'Group Managing Director' | 'The Chairman';
-};
-
-export function validateExecutiveId(id: string) {
-  return id.trim().toLowerCase() === 'kamar1805';
-}
+export type { AppRole, AppUserProfile } from './types';
+export { validateExecutiveId } from './types';
 
 export async function getUserProfile(uid: string) {
-  const ref = doc(db, 'users', uid);
+  if (DEMO_MODE) return mockUsers.getUserProfile(uid);
+  const ref = doc(db!, 'users', uid);
   const snap = await getDoc(ref);
   return snap.exists() ? (snap.data() as AppUserProfile) : null;
 }
 
 export async function setUserProfile(profile: AppUserProfile) {
-  const ref = doc(db, 'users', profile.uid);
+  if (DEMO_MODE) return mockUsers.setUserProfile(profile);
+  const ref = doc(db!, 'users', profile.uid);
   await setDoc(ref, profile);
 }
 
 export async function updateUserProfile(uid: string, updates: Partial<AppUserProfile>) {
-  const ref = doc(db, 'users', uid);
+  if (DEMO_MODE) return mockUsers.updateUserProfile(uid, updates);
+  const ref = doc(db!, 'users', uid);
   await setDoc(ref, updates, { merge: true });
 }
 
 export async function listUsersWithPhone(excludeRole?: AppRole) {
-  const col = collection(db, 'users');
+  if (DEMO_MODE) return mockUsers.listUsersWithPhone(excludeRole);
+  const col = collection(db!, 'users');
   const q = excludeRole ? query(col, where('role', '!=', excludeRole)) : col;
   const snap = await getDocs(q as any);
   return snap.docs
@@ -47,7 +38,8 @@ export async function listUsersWithPhone(excludeRole?: AppRole) {
 }
 
 export async function listExecutives() {
-  const col = collection(db, 'users');
+  if (DEMO_MODE) return mockUsers.listExecutives();
+  const col = collection(db!, 'users');
   const q = query(col, where('role', '==', 'executive'));
   const snap = await getDocs(q);
   return snap.docs.map(d => d.data() as AppUserProfile);
